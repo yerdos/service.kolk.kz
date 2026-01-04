@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>kolk.kz Data Hub</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <link rel="stylesheet" href="common.css">
+    <script src="common.js"></script>
+    <style>
+        .table-wrap { overflow-x: auto; }
+        table { table-layout: auto; }
+        th, td { white-space: nowrap; }
+        .truncate-1{
+            max-width:100%;
+            overflow:hidden;
+            text-overflow:ellipsis;
+            white-space:nowrap;
+            display:inline-block;
+            vertical-align:top;
+        }
+
+        .col-url   { width: 420px; min-width: 420px; max-width: 420px; }
+        .col-title { width: 320px; min-width: 320px; max-width: 320px; }
+        .col-issues{ width: 300px; min-width: 300px; max-width: 300px; }
+        .col-ins   { width: 340px; min-width: 340px; max-width: 340px; }
+        .col-mid   { width: 180px; min-width: 180px; max-width: 360px; }
+        .col-num   { width: 120px; min-width: 120px; }
+        .col-small { width: 90px;  min-width: 90px; }
+
+        td { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+        button:disabled { opacity: .5; cursor: not-allowed; }
+
+        .modal-backdrop{
+            position: fixed; inset: 0;
+            background: rgba(15,23,42,.55);
+            display: none;
+            align-items: center; justify-content: center;
+            z-index: 9999;
+            padding: 24px;
+        }
+        .modal-backdrop.show{ display:flex; }
+
+        /* Layout */
+        .app-shell { display:flex; min-height:100vh; }
+        .sidebar { width: 260px; }
+        .content { flex:1; min-width:0; }
+    </style>
+</head>
+
+<body class="bg-slate-50 text-slate-900">
+
+<div class="app-shell">
+    <!-- Left Menu -->
+    <aside class="sidebar bg-white border-r border-slate-200">
+        <div class="p-5 border-b border-slate-200">
+            <div class="text-lg font-semibold tracking-tight">kolk.kz Data Hub</div>
+            <div class="text-xs text-slate-500 mt-1">抓取 / 算价 / 导入 / 更新 / 任务</div>
+        </div>
+
+        <nav class="p-3 space-y-2">
+            <button data-route="crawl"
+                    class="navBtn w-full flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium border border-slate-200 hover:bg-slate-50">
+                <span class="h-2.5 w-2.5 rounded-full bg-blue-500"></span>
+                抓取数据
+            </button>
+            <button data-route="price"
+                    class="navBtn w-full flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium border border-slate-200 hover:bg-slate-50">
+                <span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
+                更新价格
+            </button>
+            <button data-route="tasks"
+                    class="navBtn w-full flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium border border-slate-200 hover:bg-slate-50">
+                <span class="h-2.5 w-2.5 rounded-full bg-slate-900"></span>
+                自动任务
+            </button>
+        </nav>
+
+        <div class="p-4 mt-2">
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 leading-5">
+                <div class="font-semibold text-slate-800 mb-1">提示</div>
+                <div>• 左侧切换目录，不刷新页面</div>
+                <div>• 你只需把后端 API 挂到对应路径</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="content">
+        <div class="max-w-7xl mx-auto p-6 space-y-6">
+
+            <!-- Top status pills -->
+            <div id="topPills" class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-2 rounded-full bg-red-50 text-red-700 px-3 py-1 text-xs font-medium border border-red-200">
+          <span class="h-2 w-2 rounded-full bg-red-500"></span> 红：缺失/不合格
+        </span>
+                <span class="inline-flex items-center gap-2 rounded-full bg-blue-50 text-blue-700 px-3 py-1 text-xs font-medium border border-blue-200">
+          <span class="h-2 w-2 rounded-full bg-blue-500"></span> 蓝：合格可算价
+        </span>
+                <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 text-emerald-700 px-3 py-1 text-xs font-medium border border-emerald-200">
+          <span class="h-2 w-2 rounded-full bg-emerald-500"></span> 绿：价格 OK 可导入
+        </span>
+            </div>
+
+            <!-- =============================
+                 PAGE 1: 抓取数据（你现有页面）
+                 ============================= -->
+            <section id="page-crawl" class="page space-y-6">
+                <!-- Header -->
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-semibold tracking-tight">抓取数据</h1>
+                        <p class="text-sm text-slate-600 mt-1">
+                            流程：输入 URL → 抓取 → 前端校验（红/蓝）→ 计算价格（绿）→ 导入
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Top actions grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+                    <!-- Crawl Card -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                        <h2 class="text-base font-semibold">1-4 输入 & 抓取</h2>
+                        <p class="text-sm text-slate-600 mt-1">每行一个 URL，抓取后返回全部数据，前端校验并渲染。</p>
+
+                        <div class="mt-4 space-y-3">
+              <textarea
+                      id="urls"
+                      rows="8"
+                      class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono"
+                      placeholder="一行一个URL&#10;https://...&#10;https://..."
+              ></textarea>
+
+                            <button
+                                    id="btnCrawl"
+                                    class="w-full inline-flex items-center justify-center rounded-xl bg-blue-600 text-white px-4 py-2.5 text-sm font-medium shadow-sm hover:bg-blue-700 active:bg-blue-800 transition"
+                            >
+                                抓取并返回数据
+                            </button>
+
+                            <div id="crawlMsg" class="text-xs text-slate-500"></div>
+                        </div>
+                    </div>
+
+                    <!-- Price Card -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                        <h2 class="text-base font-semibold">6-8 计算价格</h2>
+                        <p class="text-sm text-slate-600 mt-1">只对“蓝色（合格）”项计算价格。价格 OK 后变绿色。</p>
+
+                        <button
+                                id="btnPrice"
+                                disabled
+                                class="mt-4 w-full inline-flex items-center justify-center rounded-xl bg-emerald-600 text-white px-4 py-2.5 text-sm font-medium shadow-sm hover:bg-emerald-700 active:bg-emerald-800 transition"
+                        >
+                            计算价格（仅蓝色）
+                        </button>
+
+                        <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                            <div class="font-medium">提示</div>
+                            <ul class="list-disc pl-5 mt-2 text-slate-600 space-y-1">
+                                <li>本页面直接调用 Supabase Edge Function 算价</li>
+                                <li>算价会生成：priceSummary（表格一行）+ priceDetail（弹窗详情）+ cost_breakdown（结构化入库字段）</li>
+                                <li>落地价按 total.maxKzt（最高价格）</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Import Card -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                        <h2 class="text-base font-semibold">9-10 导入</h2>
+                        <p class="text-sm text-slate-600 mt-1">只导入“绿色（PRICE_OK）”数据。</p>
+
+                        <button
+                                id="btnImport"
+                                disabled
+                                class="mt-4 w-full inline-flex items-center justify-center rounded-xl bg-slate-900 text-white px-4 py-2.5 text-sm font-medium shadow-sm hover:bg-slate-800 active:bg-slate-950 transition"
+                        >
+                            导入（仅绿色）
+                        </button>
+
+                        <div id="importMsg" class="mt-3 text-xs text-slate-500"></div>
+                    </div>
+                </div>
+
+                <!-- Table -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200">
+                    <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-base font-semibold">数据列表</h3>
+                            <p class="text-sm text-slate-600">
+                                车况列仅展示 insurance_records[0]：age_months / claims_count / transfer_count / grade / mileage_km / percent
+                            </p>
+                        </div>
+                        <div class="text-sm text-slate-500">
+                            共 <span id="count" class="font-semibold">0</span> 条
+                        </div>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table class="min-w-full text-sm">
+                            <thead class="bg-slate-50 text-slate-700">
+                            <tr>
+                                <th class="text-left px-4 py-3 font-semibold col-small">状态</th>
+                                <th class="text-left px-4 py-3 font-semibold col-url">URL</th>
+
+                                <th class="text-left px-4 py-3 font-semibold col-title">标题</th>
+                                <th class="text-left px-4 py-3 font-semibold col-mid">品牌</th>
+                                <th class="text-left px-4 py-3 font-semibold col-mid">车型</th>
+
+                                <th class="text-left px-4 py-3 font-semibold col-small">年</th>
+                                <th class="text-left px-4 py-3 font-semibold col-num">里程(km)</th>
+                                <th class="text-left px-4 py-3 font-semibold col-num">价格(CNY)</th>
+
+                                <th class="text-left px-4 py-3 font-semibold col-mid">城市</th>
+                                <th class="text-left px-4 py-3 font-semibold col-mid">燃料</th>
+                                <th class="text-left px-4 py-3 font-semibold col-mid">变速箱</th>
+                                <th class="text-left px-4 py-3 font-semibold col-mid">颜色</th>
+                                <th class="text-left px-4 py-3 font-semibold col-mid">排量原始</th>
+
+                                <th class="text-left px-4 py-3 font-semibold col-mid">来源国</th>
+                                <th class="text-left px-4 py-3 font-semibold col-small">主图</th>
+
+                                <th class="text-left px-4 py-3 font-semibold col-ins">车况（保险记录）</th>
+
+                                <th class="text-left px-4 py-3 font-semibold col-issues">问题</th>
+                                <th class="text-left px-4 py-3 font-semibold col-mid">价格结果</th>
+                                <th class="text-left px-4 py-3 font-semibold col-mid">手动修正(排量)</th>
+                            </tr>
+                            </thead>
+
+                            <tbody id="tbody" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =============================
+                 PAGE 2: 更新价格
+                 ============================= -->
+            <section id="page-price" class="page space-y-6 hidden">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-semibold tracking-tight">更新价格</h1>
+                        <p class="text-sm text-slate-600 mt-1">
+                            输入汽车编号 → 获取车辆信息 → 获取当前价格 → 输入新价格 → 更新
+                        </p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <!-- Query -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 lg:col-span-1">
+                        <h2 class="text-base font-semibold">查询车辆</h2>
+                        <p class="text-sm text-slate-600 mt-1">输入 vehicle_id（UUID 或你自己的编号）。</p>
+
+                        <div class="mt-4 space-y-3">
+                            <input id="vehicleIdInput"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono"
+                                   placeholder="vehicle_id / 编号"/>
+                            <button id="btnFetchVehicle"
+                                    class="w-full inline-flex items-center justify-center rounded-xl bg-blue-600 text-white px-4 py-2.5 text-sm font-medium shadow-sm hover:bg-blue-700 active:bg-blue-800 transition">
+                                获取车辆信息
+                            </button>
+                            <div id="vehicleMsg" class="text-xs text-slate-500"></div>
+                        </div>
+
+                        <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 leading-6">
+                            <div class="font-semibold text-slate-800">后端接口约定（你可改）</div>
+                            <div>GET 车辆信息：<span class="font-mono">/api/vehicle/get?id=xxx</span></div>
+                            <div>更新价格：<span class="font-mono">POST /api/vehicle/update-price</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Info -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 lg:col-span-2">
+                        <div class="flex items-center justify-between gap-4">
+                            <h2 class="text-base font-semibold">车辆信息</h2>
+                            <div class="text-xs text-slate-500" id="vehicleInfoHint">未加载</div>
+                        </div>
+
+                        <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4">
+                                <div class="text-xs text-slate-500">基本信息</div>
+                                <div id="vehicleInfoBasic" class="mt-2 text-sm text-slate-800 whitespace-pre-wrap leading-6">—</div>
+                            </div>
+
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4">
+                                <div class="text-xs text-slate-500">价格信息</div>
+                                <div id="vehicleInfoPrice" class="mt-2 text-sm text-slate-800 whitespace-pre-wrap leading-6">—</div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                            <div class="font-semibold text-slate-800">更新价格</div>
+                            <div class="mt-3 grid grid-cols-1 lg:grid-cols-3 gap-3">
+                                <input id="newPriceInput"
+                                       class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                                       placeholder="新价格（例如：KZT / USD / 你自定义）"/>
+                                <input id="newPriceCurrency"
+                                       class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                                       placeholder="币种（如 KZT / USD / CNY）"/>
+                                <button id="btnUpdatePrice"
+                                        disabled
+                                        class="inline-flex items-center justify-center rounded-xl bg-emerald-600 text-white px-4 py-2.5 text-sm font-medium shadow-sm hover:bg-emerald-700 active:bg-emerald-800 transition">
+                                    更新价格
+                                </button>
+                            </div>
+                            <div id="updatePriceMsg" class="mt-2 text-xs text-slate-500"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =============================
+                 PAGE 3: 自动任务
+                 ============================= -->
+            <section id="page-tasks" class="page space-y-6 hidden">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-semibold tracking-tight">自动任务</h1>
+                        <p class="text-sm text-slate-600 mt-1">
+                            任务列表 / 执行状态 / 最近执行日志（用于定时抓取、检查下架、自动更新价格等）
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button id="btnRefreshTasks"
+                                class="rounded-xl bg-slate-900 text-white px-4 py-2 text-sm font-medium shadow-sm hover:bg-slate-800 active:bg-slate-950 transition">
+                            刷新列表
+                        </button>
+                        <button id="btnRunTaskNow"
+                                disabled
+                                class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium shadow-sm hover:bg-slate-50 transition">
+                            立即执行所选任务
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <!-- Task List -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 lg:col-span-1">
+                        <h2 class="text-base font-semibold">任务列表</h2>
+                        <p class="text-sm text-slate-600 mt-1">点击任务查看详情和执行记录。</p>
+
+                        <div id="tasksMsg" class="mt-3 text-xs text-slate-500"></div>
+
+                        <div id="taskList" class="mt-4 space-y-2"></div>
+
+                        <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 leading-6">
+                            <div class="font-semibold text-slate-800">后端接口约定（你可改）</div>
+                            <div>列表：<span class="font-mono">GET /api/tasks/list</span></div>
+                            <div>详情：<span class="font-mono">GET /api/tasks/detail?id=xxx</span></div>
+                            <div>执行：<span class="font-mono">POST /api/tasks/run</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Task Detail + Logs -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 lg:col-span-2">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-base font-semibold">任务详情</h2>
+                            <div id="taskDetailHint" class="text-xs text-slate-500">未选择任务</div>
+                        </div>
+
+                        <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4">
+                                <div class="text-xs text-slate-500">配置</div>
+                                <pre id="taskDetailConfig" class="mt-2 text-xs whitespace-pre-wrap leading-6 text-slate-800">—</pre>
+                            </div>
+                            <div class="rounded-2xl border border-slate-200 bg-white p-4">
+                                <div class="text-xs text-slate-500">状态</div>
+                                <pre id="taskDetailStatus" class="mt-2 text-xs whitespace-pre-wrap leading-6 text-slate-800">—</pre>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                            <div class="flex items-center justify-between">
+                                <div class="font-semibold text-slate-800">最近执行日志</div>
+                                <button id="btnRefreshLogs"
+                                        disabled
+                                        class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium shadow-sm hover:bg-slate-50 transition">
+                                    刷新日志
+                                </button>
+                            </div>
+                            <pre id="taskLogs" class="mt-3 text-xs whitespace-pre-wrap leading-6 text-slate-800">—</pre>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+</div>
+
+<!-- 图片 Modal（支持删除/设主图/恢复原始） -->
+<div id="imgModal" class="modal-backdrop">
+    <div class="w-full max-w-5xl bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+            <div class="min-w-0">
+                <div id="imgModalTitle" class="font-semibold truncate">图片预览</div>
+                <div id="imgModalSub" class="text-xs text-slate-500 truncate"></div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="imgSetMain" class="rounded-xl px-3 py-2 text-sm font-medium border border-slate-300 hover:bg-slate-50">
+                    设为主图
+                </button>
+                <button id="imgDelete" class="rounded-xl px-3 py-2 text-sm font-medium border border-red-300 text-red-700 hover:bg-red-50">
+                    删除当前
+                </button>
+                <button id="imgReset" class="rounded-xl px-3 py-2 text-sm font-medium border border-slate-300 hover:bg-slate-50">
+                    恢复原始
+                </button>
+                <button id="imgModalClose" class="rounded-xl px-3 py-2 text-sm font-medium border border-slate-300 hover:bg-slate-50">
+                    关闭
+                </button>
+            </div>
+        </div>
+
+        <div class="p-4 grid grid-cols-1 lg:grid-cols-5 gap-4">
+            <div class="lg:col-span-4">
+                <div class="rounded-2xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center" style="min-height: 420px;">
+                    <img id="imgModalMain" alt="preview" class="max-h-[520px] w-auto object-contain"/>
+                </div>
+
+                <div class="mt-3 flex items-center justify-between">
+                    <button id="imgPrev" class="rounded-xl px-3 py-2 text-sm font-medium border border-slate-300 hover:bg-slate-50">← 上一张</button>
+                    <div id="imgIndex" class="text-sm text-slate-600"></div>
+                    <button id="imgNext" class="rounded-xl px-3 py-2 text-sm font-medium border border-slate-300 hover:bg-slate-50">下一张 →</button>
+                </div>
+            </div>
+
+            <div class="lg:col-span-1">
+                <div class="text-sm font-semibold mb-2">图片列表</div>
+                <div id="imgThumbs" class="space-y-2 max-h-[560px] overflow-auto pr-1"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 价格详情 Modal -->
+<div id="priceModal" class="modal-backdrop">
+    <div class="w-full max-w-2xl bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+            <div class="min-w-0">
+                <div class="font-semibold truncate">价格明细</div>
+                <div id="priceModalSub" class="text-xs text-slate-500 truncate"></div>
+            </div>
+            <button id="priceModalClose" class="rounded-xl px-3 py-2 text-sm font-medium border border-slate-300 hover:bg-slate-50">关闭</button>
+        </div>
+        <div class="p-4">
+            <pre id="priceModalBody" class="text-xs whitespace-pre-wrap leading-6 text-slate-800"></pre>
+        </div>
+    </div>
+</div>
+
+<script>
+    // =============================
+    // Router (3 pages)
+    // =============================
+    const ROUTES = ["crawl","price","tasks"];
+    function setRoute(route){
+        const r = ROUTES.includes(route) ? route : "crawl";
+        localStorage.setItem("kolk_route_v1", r);
+
+        document.querySelectorAll(".page").forEach(el => el.classList.add("hidden"));
+        document.getElementById("page-"+r).classList.remove("hidden");
+
+        // nav active style
+        document.querySelectorAll(".navBtn").forEach(btn => {
+            const active = btn.getAttribute("data-route") === r;
+            btn.classList.toggle("bg-slate-900", active);
+            btn.classList.toggle("text-white", active);
+            btn.classList.toggle("border-slate-900", active);
+
+            btn.classList.toggle("bg-white", !active);
+            btn.classList.toggle("text-slate-900", !active);
+            btn.classList.toggle("border-slate-200", !active);
+        });
+
+        // 可选：切换页面时，顶部 pill 在非抓取页也保留；你不想要就隐藏
+        document.getElementById("topPills").style.display = (r === "crawl") ? "" : "none";
+    }
+    document.addEventListener("click", (e) => {
+        const btn = e.target.closest(".navBtn");
+        if (!btn) return;
+        setRoute(btn.getAttribute("data-route"));
+    });
+
+    // =============================
+    // 抓取页：你原来的逻辑（包含图片删除/设主图）
+    // =============================
+    let ITEMS = [];
+
+    const SUPABASE_API_URL = "https://udaszyrwxbmjsvsteswr.supabase.co/functions/v1/calculate-cost";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVkYXN6eXJ3eGJtanN2c3Rlc3dyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjYwNDgxNjQsImV4cCI6MjA4MTYyNDE2NH0.uWKpvFQaXku0BgNXDcWUL9nnmwn8FJFpVhBLKgGBUz0";
+    const KZT_TO_USD_RATE = 500;
+
+    function ceilTo10(x){
+        const n = Number(x || 0);
+        if (!isFinite(n) || n <= 0) return 0;
+        return Math.ceil(n / 10) * 10;
+    }
+    function usdFromKzt(kzt){
+        return ceilTo10((Number(kzt || 0)) / KZT_TO_USD_RATE);
+    }
+
+    // engine_cc local storage
+    const LS_KEY = "kolk_datahub_manual_v1";
+    function loadManualMap(){
+        try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}") || {}; }
+        catch { return {}; }
+    }
+    function saveManualMap(map){
+        localStorage.setItem(LS_KEY, JSON.stringify(map || {}));
+    }
+    function getManualEngineCc(id){
+        const map = loadManualMap();
+        return (map && map[id]) ? String(map[id]) : "";
+    }
+    function setManualEngineCc(id, cc){
+        const map = loadManualMap();
+        if (cc) map[id] = String(cc);
+        else delete map[id];
+        saveManualMap(map);
+    }
+
+    const ENGINE_CC_OPTIONS = [
+        { cc: "1000", label: "1.0L（1000 cc）" },
+        { cc: "1199", label: "1.2L（1199 cc）" },
+        { cc: "1497", label: "1.5L（1497 cc）" },
+        { cc: "1498", label: "1.5L（1498 cc）" },
+        { cc: "1499", label: "1.5L 常见（1499 cc）" },
+        { cc: "1598", label: "1.6L（1598 cc）" },
+        { cc: "1798", label: "1.8L（1798 cc）" },
+        { cc: "1997", label: "2.0L（1997 cc）" },
+        { cc: "1998", label: "2.0L 常见（1998 cc）" },
+        { cc: "2299", label: "2.3L（2299 cc）" },
+        { cc: "2393", label: "2.4L（2393 cc）" },
+        { cc: "2497", label: "2.5L（2497 cc）" },
+        { cc: "2995", label: "3.0L（2995 cc）" },
+        { cc: "2998", label: "3.0L（2998 cc）" },
+        { cc: "3498", label: "3.5L（3498 cc）" },
+        { cc: "3996", label: "4.0L（3996 cc）" },
+        { cc: "4996", label: "5.0L（4996 cc）" },
+    ];
+
+    function nvl(x) { return (x === null || x === undefined) ? "" : String(x); }
+    function getCar(item) { return item?.car || {}; }
+
+    function shortUrl(url) {
+        const s = nvl(url);
+        if (!s) return "";
+        if (s.length <= 80) return s;
+        return s.slice(0, 48) + "…" + s.slice(-24);
+    }
+
+    function escAttr(s) {
+        return nvl(s).replaceAll("&", "&amp;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;");
+    }
+
+    function tooltipSpan(text, widthClass) {
+        const t = nvl(text);
+        if (!t) return `<span class="text-slate-500">—</span>`;
+        return `<span class="truncate-1 ${widthClass || ""}" title="${escAttr(t)}">${escAttr(t)}</span>`;
+    }
+
+    function cell(val, required = false) {
+        const s = nvl(val);
+        if (required && !s) return `<span class="text-red-700 font-semibold">Missing</span>`;
+        return s ? `<span class="text-slate-900">${escAttr(s)}</span>` : `<span class="text-slate-500">—</span>`;
+    }
+
+    function validateItem(item) {
+        const issues = [];
+        const car = getCar(item);
+
+        if (!item.url) issues.push("NO_URL");
+        if (item.crawlError) issues.push(item.crawlError);
+        if (!item.car) issues.push("NO_CAR_DATA");
+
+        if (!car.title) issues.push("NO_TITLE");
+        if (!car.year || car.year < 1990) issues.push("BAD_YEAR");
+        if (car.mileageKm == null || car.mileageKm <= 0) issues.push("BAD_MILEAGE");
+        if (car.priceCny == null || Number(car.priceCny) <= 0) issues.push("NO_PRICE_CNY");
+
+        const engine = getManualEngineCc(item.id) || item.manual?.engine_cc || item.manual?.["engine_cc"];
+        if (!engine) issues.push("NO_ENGINE_CC");
+        else if (!/^\d{3,5}$/.test(String(engine))) issues.push("BAD_ENGINE_CC");
+
+        const status = issues.length === 0 ? "VALID" : "INVALID";
+        return { status, issues };
+    }
+
+    function finalStatus(item) {
+        if (item.priceOk === true) return "PRICE_OK";
+        return validateItem(item).status;
+    }
+
+    function rowClass(status) {
+        if (status === "INVALID") return "bg-red-50";
+        if (status === "VALID") return "bg-blue-50";
+        if (status === "PRICE_OK") return "bg-emerald-50";
+        return "";
+    }
+
+    function badgeClass(status) {
+        if (status === "INVALID") return "text-red-700 border-red-200";
+        if (status === "VALID") return "text-blue-700 border-blue-200";
+        if (status === "PRICE_OK") return "text-emerald-700 border-emerald-200";
+        return "text-slate-700 border-slate-200";
+    }
+
+    function engineSelectHtml(id, currentVal) {
+        const cur = nvl(currentVal);
+        const known = ENGINE_CC_OPTIONS.some(x => x.cc === cur);
+        const showCustom = cur && !known;
+
+        const optionsHtml = [
+            `<option value="">选择排量（cc）</option>`,
+            ...ENGINE_CC_OPTIONS.map(x => `<option value="${x.cc}" ${x.cc===cur?'selected':''}>${escAttr(x.label)}</option>`),
+            `<option value="__custom__" ${showCustom ? 'selected' : ''}>自定义...</option>`
+        ].join("");
+
+        return `
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center gap-2">
+          <select data-id="${escAttr(id)}"
+            class="engineSel w-44 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm
+                   focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+            ${optionsHtml}
+          </select>
+
+          <button data-id="${escAttr(id)}"
+            class="saveLocal rounded-xl bg-slate-900 text-white px-3 py-2 text-sm font-medium shadow-sm
+                   hover:bg-slate-800 active:bg-slate-950 transition">
+            保存
+          </button>
+        </div>
+
+        <input data-id="${escAttr(id)}"
+          class="engineCustom ${showCustom ? '' : 'hidden'} w-44 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm
+                 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          placeholder="输入排量cc（如 1499 / 1998）"
+          value="${showCustom ? escAttr(cur) : ''}"
+        />
+
+        <div class="text-xs text-slate-500">说明：cc=立方厘米；1.5L≈1499cc，2.0L≈1998cc</div>
+      </div>
+    `;
+    }
+
+    function getEngineCcById(id) {
+        const sel = document.querySelector(`select.engineSel[data-id="${id}"]`);
+        const custom = document.querySelector(`input.engineCustom[data-id="${id}"]`);
+        const v = (sel?.value || "").trim();
+        if (v === "__custom__") return (custom?.value || "").trim();
+        return v;
+    }
+
+    // insurance_records[0]
+    function getInsurance0(item){
+        const ins = item?.car?.inspectionSummary || item?.inspectionSummary || null;
+        const arr = ins?.insurance_records;
+        if (!Array.isArray(arr) || arr.length === 0) return null;
+        return arr[0] || null;
+    }
+
+    function insuranceCellHtml(item){
+        const r = getInsurance0(item);
+        if (!r) return `<span class="text-slate-500">—</span>`;
+
+        const claims = Number(r.claims_count ?? 0);
+        const claimsCls = claims > 0 ? "text-red-700 font-semibold" : "text-emerald-700 font-semibold";
+
+        return `
+      <div class="space-y-1">
+        <div class="text-xs text-slate-700">
+          车龄(月)：<span class="font-semibold">${escAttr(r.age_months ?? "—")}</span>
+          ｜里程：<span class="font-semibold">${escAttr(r.mileage_km ?? "—")}</span> km
+        </div>
+
+        <div class="text-xs text-slate-700">
+          理赔：<span class="${claimsCls}">${escAttr(r.claims_count ?? "0")}</span>
+          ｜过户：<span class="font-semibold">${escAttr(r.transfer_count ?? "0")}</span>
+        </div>
+
+        <div class="text-xs text-slate-700">
+          等级：<span class="font-semibold">${escAttr(r.grade ?? "—")}</span>
+          ｜评分：<span class="font-semibold">${escAttr(r.percent ?? "—")}</span>%
+        </div>
+      </div>
+    `;
+    }
+
+    // image modal (edit list)
+    const imgModal = {
+        el:null,title:null,sub:null,main:null,thumbs:null,idx:null,
+        images:[],cur:0,
+        itemId: null,
+        original: null // { __forId, mainImage, otherImages[] }
+    };
+
+    function collectImagesFromItem(item){
+        const car = getCar(item);
+        const imgs = [];
+        if (car.mainImage) imgs.push(car.mainImage);
+        if (Array.isArray(car.otherImages)) {
+            for (const u of car.otherImages) if (u && !imgs.includes(u)) imgs.push(u);
+        }
+        return imgs;
+    }
+
+    function applyImagesToItem(itemId, images){
+        const item = ITEMS.find(x => x.id === itemId);
+        if (!item) return;
+
+        const car = item.car || (item.car = {});
+        const arr = Array.isArray(images) ? images.filter(Boolean) : [];
+        car.mainImage = arr[0] || "";
+        car.otherImages = [...new Set(arr.slice(0))];
+    }
+
+    function openImageModal(itemId){
+        const item = ITEMS.find(x => x.id === itemId);
+        if (!item) return;
+
+        imgModal.itemId = itemId;
+        const car = getCar(item);
+
+        if (!imgModal.original || imgModal.original.__forId !== itemId) {
+            imgModal.original = {
+                __forId: itemId,
+                mainImage: car.mainImage || "",
+                otherImages: Array.isArray(car.otherImages) ? [...car.otherImages] : []
+            };
+        }
+
+        imgModal.images = collectImagesFromItem(item);
+        imgModal.cur = 0;
+
+        if (imgModal.images.length === 0) {
+            alert("没有图片");
+            return;
+        }
+
+        imgModal.title.textContent = nvl(car.title || item.title || "图片预览");
+        imgModal.sub.textContent = nvl(item.url);
+
+        renderImageModal();
+        imgModal.el.classList.add("show");
+    }
+
+    function closeImageModal(){ imgModal.el.classList.remove("show"); }
+
+    function setImageIndex(i){
+        if (!imgModal.images.length) return;
+        imgModal.cur = (i + imgModal.images.length) % imgModal.images.length;
+        renderImageModal();
+    }
+
+    function renderImageModal(){
+        const url = imgModal.images[imgModal.cur];
+        imgModal.main.src = url;
+        imgModal.idx.textContent = `${imgModal.cur + 1} / ${imgModal.images.length}`;
+
+        imgModal.thumbs.innerHTML = "";
+        imgModal.images.forEach((u, i) => {
+            const active = i === imgModal.cur;
+            const div = document.createElement("div");
+            div.className = `cursor-pointer rounded-xl border overflow-hidden ${active ? "border-blue-500 ring-2 ring-blue-200" : "border-slate-200 hover:border-slate-300"}`;
+            div.innerHTML = `<img src="${escAttr(u)}" class="w-full h-20 object-cover" alt="thumb"/>`;
+            div.addEventListener("click", () => setImageIndex(i));
+            imgModal.thumbs.appendChild(div);
+        });
+    }
+
+    function deleteCurrentImage(){
+        if (!imgModal.itemId) return;
+        if (!imgModal.images.length) return;
+
+        const url = imgModal.images[imgModal.cur];
+        if (!confirm("确定删除这张图片？")) return;
+
+        imgModal.images = imgModal.images.filter(u => u !== url);
+        applyImagesToItem(imgModal.itemId, imgModal.images);
+
+        if (imgModal.images.length === 0) {
+            closeImageModal();
+            render();
+            return;
+        }
+
+        imgModal.cur = Math.min(imgModal.cur, imgModal.images.length - 1);
+        renderImageModal();
+        render();
+    }
+
+    function setAsMainImage(){
+        if (!imgModal.itemId) return;
+        if (!imgModal.images.length) return;
+
+        const url = imgModal.images[imgModal.cur];
+        imgModal.images = [url, ...imgModal.images.filter(u => u !== url)];
+        applyImagesToItem(imgModal.itemId, imgModal.images);
+
+        imgModal.cur = 0;
+        renderImageModal();
+        render();
+    }
+
+    function resetImages(){
+        if (!imgModal.itemId) return;
+        if (!imgModal.original || imgModal.original.__forId !== imgModal.itemId) return;
+
+        if (!confirm("恢复到打开弹窗时的原始图片列表？")) return;
+
+        const images = [];
+        if (imgModal.original.mainImage) images.push(imgModal.original.mainImage);
+        for (const u of (imgModal.original.otherImages || [])) {
+            if (u && !images.includes(u)) images.push(u);
+        }
+
+        imgModal.images = images;
+        imgModal.cur = 0;
+
+        applyImagesToItem(imgModal.itemId, imgModal.images);
+
+        if (imgModal.images.length === 0) {
+            closeImageModal();
+            render();
+            return;
+        }
+
+        renderImageModal();
+        render();
+    }
+
+    // price modal
+    const priceModal = { el:null, sub:null, body:null };
+
+    function openPriceModal(itemId){
+        const item = ITEMS.find(x => x.id === itemId);
+        if (!item) return;
+        priceModal.sub.textContent = nvl(item.url || "");
+        priceModal.body.textContent = nvl(item.priceDetail || item.priceSummary || "—");
+        priceModal.el.classList.add("show");
+    }
+    function closePriceModal(){ priceModal.el.classList.remove("show"); }
+
+    // Supabase cost call
+    async function callSupabaseCost(vehiclePriceRmb, engineDisplacement, includeInspection=false){
+        const payload = {
+            vehiclePrice: Number(vehiclePriceRmb),
+            engineDisplacement: Number(engineDisplacement),
+            includeInspection: !!includeInspection
+        };
+
+        const res = await fetch(SUPABASE_API_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "apikey": SUPABASE_ANON_KEY
+            },
+            body: JSON.stringify(payload)
+        });
+
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json) {
+            throw new Error((json && (json.error || json.message)) || ("HTTP_" + res.status));
+        }
+        return json;
+    }
+
+    function buildCostBreakdownFromApi(apiData){
+        const shipping = apiData.shipping || {};
+        const taxes = apiData.taxes || {};
+        const compliance = apiData.compliance || {};
+        const clearance = apiData.clearance || {};
+        const commission = apiData.commission || {};
+        const total = apiData.total || {};
+        const vehiclePrice = apiData.vehiclePrice || {};
+
+        const transfer_fee_kzt = Number(shipping.transferFeeKzt || 0);
+        const domestic_kzt = Number(shipping.domesticKzt || 0);
+        const permit_kzt = Number(shipping.permitKzt || 0);
+        const cross_kzt = Number(shipping.crossBorderKzt || 0);
+        const decl_kzt = Number(shipping.customsDeclarationFeeKzt || 0);
+
+        const tariff_kzt = Number(taxes.tariffAmount || 0);
+        const vat_kzt = Number(taxes.vatAmount || 0);
+        const disposal_kzt = Number(taxes.recyclingTax || 0);
+
+        const epts_kzt = Number(compliance.eptsMax || 0);
+        const sbkts_kzt = Number(compliance.sbktsMax || 0);
+
+        const broker_kzt = Number(clearance.brokerFee || 0);
+        const reg_kzt = Number(clearance.firstRegistrationFee || 0);
+        const insp_plate_kzt = Number(clearance.inspectionFee || 0);
+        const towing_kzt = Number(clearance.towingFee || 0);
+
+        const other_kzt = Number(commission.totalKzt || 0);
+
+        const total_cost_kzt =
+            transfer_fee_kzt + domestic_kzt + permit_kzt + cross_kzt + decl_kzt +
+            tariff_kzt + vat_kzt + disposal_kzt +
+            epts_kzt + sbkts_kzt +
+            broker_kzt + reg_kzt + insp_plate_kzt + towing_kzt +
+            other_kzt;
+
+        const total_cost_usd = ceilTo10(total_cost_kzt / KZT_TO_USD_RATE);
+
+        const maxKzt = Number(total.maxKzt || 0);
+        const landing_usd = maxKzt > 0
+            ? ceilTo10(maxKzt / KZT_TO_USD_RATE)
+            : ceilTo10(((Number(vehiclePrice.kzt || 0)) + total_cost_kzt) / KZT_TO_USD_RATE);
+
+        return {
+            transfer_fee: usdFromKzt(transfer_fee_kzt),
+            domestic_transport: usdFromKzt(domestic_kzt),
+            permit_fee: usdFromKzt(permit_kzt),
+            international_shipping: usdFromKzt(cross_kzt),
+            declaration_agent_fee: usdFromKzt(decl_kzt),
+
+            tariff: usdFromKzt(tariff_kzt),
+            vat: usdFromKzt(vat_kzt),
+            disposal_tax: usdFromKzt(disposal_kzt),
+
+            epts_fee: usdFromKzt(epts_kzt),
+            sbkts_fee: usdFromKzt(sbkts_kzt),
+
+            customs_agent_fee: usdFromKzt(broker_kzt),
+            registration_fee: usdFromKzt(reg_kzt),
+            inspection_and_plate_fee: usdFromKzt(insp_plate_kzt),
+            towing_fee: usdFromKzt(towing_kzt),
+
+            other_fees: usdFromKzt(other_kzt),
+
+            total_cost_usd: total_cost_usd,
+            estimated_landing_price: landing_usd,
+        };
+    }
+
+    function formatPriceResultCn(apiData, cost){
+        const shipping = apiData.shipping || {};
+        const landing = Number(cost.estimated_landing_price || 0);
+        const totalCost = Number(cost.total_cost_usd || 0);
+        const tax = (Number(cost.tariff||0) + Number(cost.vat||0) + Number(cost.disposal_tax||0));
+
+        const summary = `落地≈$${landing}｜成本≈$${totalCost}｜税费≈$${tax}`;
+
+        const detailLines = [
+            `落地价(最高)  : $${landing}`,
+            `总成本(不含车): $${totalCost}`,
+            `税费合计      : $${tax}  (关税$${cost.tariff} + 增值税$${cost.vat} + 回收税$${cost.disposal_tax})`,
+            `运输(参考)    : 国内¥${Number(shipping.domesticRmb||0).toFixed(0)} + 许可¥${Number(shipping.permitRmb||0).toFixed(0)} + 国际$${Number(shipping.crossBorderUsd||0).toFixed(0)} + 报关¥${Number(shipping.customsDeclarationFeeRmb||0).toFixed(0)}`,
+            `合规/清关等    : EPTS$${cost.epts_fee} + SBKTS$${cost.sbkts_fee} + 代理$${cost.customs_agent_fee} + 注册$${cost.registration_fee} + 车检牌照$${cost.inspection_and_plate_fee} + 拖车$${cost.towing_fee} + 平台/销售$${cost.other_fees}`,
+        ];
+        return { summary, detail: detailLines.join("\n") };
+    }
+
+    function render() {
+        const tbody = document.getElementById("tbody");
+        tbody.innerHTML = "";
+        document.getElementById("count").textContent = String(ITEMS.length);
+
+        if (ITEMS.length === 0) {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+        <td class="px-4 py-6 text-slate-500" colspan="999">
+          暂无数据：先输入 URL 点击“抓取并返回数据”。
+        </td>`;
+            tbody.appendChild(tr);
+            document.getElementById("btnPrice").disabled = true;
+            document.getElementById("btnImport").disabled = true;
+            return;
+        }
+
+        for (const item of ITEMS) {
+            const v = validateItem(item);
+            const status = finalStatus(item);
+            const car = getCar(item);
+
+            const tr = document.createElement("tr");
+            tr.className = `hover:bg-slate-50 transition ${rowClass(status)}`;
+
+            const hasImages = collectImagesFromItem(item).length > 0;
+            const imageLinkHtml = hasImages
+                ? `<button class="imgView text-blue-700 hover:underline" data-id="${escAttr(item.id)}">view</button>`
+                : `<span class="text-slate-500">—</span>`;
+
+            const curEngine = getManualEngineCc(item.id) || item.manual?.engine_cc || "";
+
+            const priceHtml = item.priceSummary
+                ? `
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-800">${escAttr(item.priceSummary)}</span>
+            <button class="priceDetail text-blue-700 hover:underline text-xs" data-id="${escAttr(item.id)}">详情</button>
+          </div>
+        `
+                : `<span class="text-slate-500">—</span>`;
+
+            tr.innerHTML = `
+        <td class="px-4 py-3 align-top col-small">
+          <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold border bg-white ${badgeClass(status)}">
+            ${status}
+          </span>
+        </td>
+
+        <td class="px-4 py-3 align-top col-url">
+          <a href="${escAttr(item.url)}" target="_blank" class="text-blue-700 hover:underline">
+            ${tooltipSpan(shortUrl(item.url), "w-full")}
+          </a>
+          ${item.crawlError ? `<div class="mt-1 text-xs text-red-700">${escAttr(item.crawlError)}</div>` : ""}
+        </td>
+
+        <td class="px-4 py-3 align-top col-title">${tooltipSpan(car.title, "w-full")}</td>
+        <td class="px-4 py-3 align-top col-mid">${tooltipSpan(car.brandCn, "w-full")}</td>
+        <td class="px-4 py-3 align-top col-mid">${tooltipSpan(car.modelCn, "w-full")}</td>
+
+        <td class="px-4 py-3 align-top col-small">${cell(car.year, true)}</td>
+        <td class="px-4 py-3 align-top col-num">${cell(car.mileageKm, true)}</td>
+        <td class="px-4 py-3 align-top col-num">${cell(car.priceCny, true)}</td>
+
+        <td class="px-4 py-3 align-top col-mid">${tooltipSpan(car.city, "w-full")}</td>
+        <td class="px-4 py-3 align-top col-mid">${tooltipSpan(car.fuelType, "w-full")}</td>
+        <td class="px-4 py-3 align-top col-mid">${tooltipSpan(car.gearbox, "w-full")}</td>
+        <td class="px-4 py-3 align-top col-mid">${tooltipSpan(car.color, "w-full")}</td>
+        <td class="px-4 py-3 align-top col-mid">${tooltipSpan(car.displacementRaw, "w-full")}</td>
+
+        <td class="px-4 py-3 align-top col-mid">${tooltipSpan(car.sourceCountry, "w-full")}</td>
+        <td class="px-4 py-3 align-top col-small">${imageLinkHtml}</td>
+
+        <td class="px-4 py-3 align-top col-ins">
+          ${insuranceCellHtml(item)}
+        </td>
+
+        <td class="px-4 py-3 align-top col-issues">
+          <span class="truncate-1 w-full" title="${escAttr((v.issues || []).join(','))}">
+            ${escAttr((v.issues || []).join(",") || "—")}
+          </span>
+        </td>
+
+        <td class="px-4 py-3 align-top col-mid">${priceHtml}</td>
+
+        <td class="px-4 py-3 align-top col-mid">
+          ${engineSelectHtml(item.id, curEngine)}
+        </td>
+      `;
+
+            tbody.appendChild(tr);
+        }
+
+        const validCount = ITEMS.filter(x => validateItem(x).status === "VALID").length;
+        const okCount = ITEMS.filter(x => x.priceOk === true).length;
+
+        document.getElementById("btnPrice").disabled = validCount === 0;
+        document.getElementById("btnImport").disabled = okCount === 0;
+    }
+
+    async function postJson(url, body) {
+        const res = await fetch(url, {
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify(body || {})
+        });
+        const json = await res.json().catch(() => null);
+
+        if (!res.ok || !json || json.ok !== true) {
+            const err = json?.error || ("HTTP_" + res.status);
+            throw new Error(err);
+        }
+        return json.data;
+    }
+
+    // Crawl
+    document.getElementById("btnCrawl").addEventListener("click", async () => {
+        const urls = document.getElementById("urls").value;
+        const msg = document.getElementById("crawlMsg");
+        msg.textContent = "抓取中...";
+
+        try {
+            const items = await postJson("/api/crawl", { urls });
+
+            ITEMS = (items || []).map(it => {
+                const cc = getManualEngineCc(it.id);
+                if (cc) {
+                    it.manual = it.manual || {};
+                    it.manual.engine_cc = cc;
+                }
+                it.priceOk = null;
+                it.priceSummary = "";
+                it.priceDetail = "";
+                it.cost_breakdown = null;
+                return it;
+            });
+
+            msg.textContent = "抓取完成，共 " + ITEMS.length + " 条";
+            render();
+        } catch (e) {
+            msg.textContent = "";
+            alert("抓取失败：" + e.message);
+        }
+    });
+
+    // engine select change -> show custom
+    document.addEventListener("change", (e) => {
+        if (!e.target.classList.contains("engineSel")) return;
+        const id = e.target.getAttribute("data-id");
+        const v = (e.target.value || "").trim();
+        const custom = document.querySelector(`input.engineCustom[data-id="${id}"]`);
+        if (!custom) return;
+
+        if (v === "__custom__") {
+            custom.classList.remove("hidden");
+            custom.focus();
+        } else {
+            custom.classList.add("hidden");
+            custom.value = "";
+        }
+    });
+
+    // click handlers (save engine / img view / price detail)
+    document.addEventListener("click", async (e) => {
+        if (e.target.classList.contains("saveLocal")) {
+            const id = e.target.getAttribute("data-id");
+            const engine_cc = getEngineCcById(id);
+
+            if (!engine_cc) return alert("请选择或输入排量");
+            if (!/^\d{3,5}$/.test(engine_cc)) return alert("排量格式不正确（示例：1499 / 1998）");
+
+            setManualEngineCc(id, engine_cc);
+
+            ITEMS = ITEMS.map(x => {
+                if (x.id !== id) return x;
+                x.manual = x.manual || {};
+                x.manual.engine_cc = engine_cc;
+                x.priceOk = null;
+                x.priceSummary = "";
+                x.priceDetail = "";
+                x.cost_breakdown = null;
+                return x;
+            });
+
+            render();
+            return;
+        }
+
+        if (e.target.classList.contains("imgView")) {
+            openImageModal(e.target.getAttribute("data-id"));
+            return;
+        }
+
+        if (e.target.classList.contains("priceDetail")) {
+            openPriceModal(e.target.getAttribute("data-id"));
+            return;
+        }
+    });
+
+    // Calculate price
+    document.getElementById("btnPrice").addEventListener("click", async () => {
+        const list = ITEMS.filter(x => validateItem(x).status === "VALID");
+        if (list.length === 0) return;
+
+        try {
+            const results = await Promise.all(list.map(async (it) => {
+                const car = getCar(it);
+                const engine_cc = getManualEngineCc(it.id) || it.manual?.engine_cc || "";
+                const priceCny = Number(car.priceCny || 0);
+
+                const apiData = await callSupabaseCost(priceCny, Number(engine_cc), false);
+
+                const cost = buildCostBreakdownFromApi(apiData);
+                const text = formatPriceResultCn(apiData, cost);
+
+                return { id: it.id, priceSummary: text.summary, priceDetail: text.detail, cost_breakdown: cost, priceOk: true };
+            }));
+
+            const map = new Map(results.map(r => [r.id, r]));
+            ITEMS = ITEMS.map(x => {
+                const r = map.get(x.id);
+                if (!r) return x;
+                return { ...x, priceSummary: r.priceSummary, priceDetail: r.priceDetail, cost_breakdown: r.cost_breakdown, priceOk: r.priceOk };
+            });
+
+            render();
+            alert("算价完成（已生成 cost_breakdown，可导入）");
+        } catch (e) {
+            alert("算价失败：" + e.message);
+        }
+    });
+
+    // Import
+    document.getElementById("btnImport").addEventListener("click", async () => {
+        const greenItems = ITEMS.filter(x => x.priceOk === true);
+        if (greenItems.length === 0) return alert("没有可导入数据（绿色）");
+
+        const msg = document.getElementById("importMsg");
+        msg.textContent = "导入中...";
+
+        try {
+            const result = await postJson("/api/import", { items: greenItems });
+            msg.textContent = `导入成功：${result.imported} 条；失败：${(result.failed || []).length} 条`;
+            if (result.failed && result.failed.length > 0) console.log("Import failed:", result.failed);
+        } catch (e) {
+            msg.textContent = "";
+            alert("导入失败：" + e.message);
+        }
+    });
+
+    // =============================
+    // 更新价格页：简单 API 对接
+    // =============================
+    let CURRENT_VEHICLE = null;
+
+    async function getJson(url){
+        const res = await fetch(url, { method:"GET" });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json) throw new Error((json && (json.error || json.message)) || ("HTTP_" + res.status));
+        // 允许后端直接返回对象，或 {ok:true,data:...}
+        if (json.ok === true) return json.data;
+        return json;
+    }
+
+    async function postJsonLoose(url, body){
+        const res = await fetch(url, {
+            method:"POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify(body || {})
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json) throw new Error((json && (json.error || json.message)) || ("HTTP_" + res.status));
+        if (json.ok === true) return json.data;
+        return json;
+    }
+
+    function renderVehicleInfo(v){
+        const basicEl = document.getElementById("vehicleInfoBasic");
+        const priceEl = document.getElementById("vehicleInfoPrice");
+        const hintEl = document.getElementById("vehicleInfoHint");
+
+        if (!v) {
+            basicEl.textContent = "—";
+            priceEl.textContent = "—";
+            hintEl.textContent = "未加载";
+            document.getElementById("btnUpdatePrice").disabled = true;
+            return;
+        }
+
+        // 你后端字段不一样的话，改这里映射
+        const basic = {
+            id: v.id ?? v.vehicle_id ?? "—",
+            title: v.title ?? v.name ?? "—",
+            brand: v.brand ?? v.brandCn ?? "—",
+            model: v.model ?? v.modelCn ?? "—",
+            year: v.year ?? "—",
+            mileage_km: v.mileage_km ?? v.mileageKm ?? "—",
+        };
+
+        const price = {
+            price_kzt: v.price_kzt ?? v.priceKzt ?? "—",
+            price_usd: v.price_usd ?? v.priceUsd ?? "—",
+            price_cny: v.price_cny ?? v.priceCny ?? "—",
+            updated_at: v.updated_at ?? v.updatedAt ?? "—",
+        };
+
+        basicEl.textContent = JSON.stringify(basic, null, 2);
+        priceEl.textContent = JSON.stringify(price, null, 2);
+        hintEl.textContent = "已加载：" + (basic.id || "—");
+        document.getElementById("btnUpdatePrice").disabled = false;
+    }
+
+    document.getElementById("btnFetchVehicle").addEventListener("click", async () => {
+        const id = (document.getElementById("vehicleIdInput").value || "").trim();
+        const msg = document.getElementById("vehicleMsg");
+        msg.textContent = "查询中...";
+
+        try {
+            if (!id) throw new Error("请输入车辆编号");
+            // 默认接口：/api/vehicle/get?id=xxx
+            const v = await getJson("/api/vehicle/get?id=" + encodeURIComponent(id));
+            CURRENT_VEHICLE = v;
+            renderVehicleInfo(v);
+            msg.textContent = "查询成功";
+            document.getElementById("updatePriceMsg").textContent = "";
+        } catch (e) {
+            CURRENT_VEHICLE = null;
+            renderVehicleInfo(null);
+            msg.textContent = "";
+            alert("查询失败：" + e.message);
+        }
+    });
+
+    document.getElementById("btnUpdatePrice").addEventListener("click", async () => {
+        const msg = document.getElementById("updatePriceMsg");
+        msg.textContent = "更新中...";
+
+        try {
+            if (!CURRENT_VEHICLE) throw new Error("请先获取车辆信息");
+            const newPrice = (document.getElementById("newPriceInput").value || "").trim();
+            const currency = (document.getElementById("newPriceCurrency").value || "").trim();
+            if (!newPrice) throw new Error("请输入新价格");
+            if (!currency) throw new Error("请输入币种");
+
+            const id = CURRENT_VEHICLE.id ?? CURRENT_VEHICLE.vehicle_id;
+            const payload = { id, price: newPrice, currency };
+
+            // 默认接口：POST /api/vehicle/update-price
+            const res = await postJsonLoose("/api/vehicle/update-price", payload);
+
+            msg.textContent = "更新成功";
+            // 可选：更新后刷新一遍车辆信息
+            try {
+                const v2 = await getJson("/api/vehicle/get?id=" + encodeURIComponent(id));
+                CURRENT_VEHICLE = v2;
+                renderVehicleInfo(v2);
+            } catch {}
+        } catch (e) {
+            msg.textContent = "";
+            alert("更新失败：" + e.message);
+        }
+    });
+
+    // =============================
+    // 自动任务页：列表/详情/执行/日志
+    // =============================
+    let TASKS = [];
+    let CURRENT_TASK_ID = null;
+
+    function taskCardHtml(t){
+        const name = t.name ?? t.title ?? ("Task " + (t.id ?? ""));
+        const status = t.status ?? t.state ?? "unknown";
+        const nextRun = t.next_run ?? t.nextRun ?? "—";
+        return `
+      <button class="taskItem w-full text-left rounded-2xl border border-slate-200 bg-white p-3 hover:bg-slate-50 transition"
+              data-id="${escAttr(t.id ?? '')}">
+        <div class="flex items-center justify-between">
+          <div class="font-semibold text-sm text-slate-900 truncate">${escAttr(name)}</div>
+          <div class="text-xs text-slate-500">${escAttr(status)}</div>
+        </div>
+        <div class="text-xs text-slate-500 mt-1">Next: ${escAttr(nextRun)}</div>
+      </button>
+    `;
+    }
+
+    async function refreshTasks(){
+        const msg = document.getElementById("tasksMsg");
+        const listEl = document.getElementById("taskList");
+        msg.textContent = "加载任务列表中...";
+        listEl.innerHTML = "";
+
+        try {
+            const data = await getJson("/api/tasks/list");
+            TASKS = Array.isArray(data) ? data : (data.tasks || []);
+            if (!Array.isArray(TASKS)) TASKS = [];
+
+            if (TASKS.length === 0) {
+                msg.textContent = "暂无任务";
+                listEl.innerHTML = `<div class="text-xs text-slate-500">—</div>`;
+                return;
+            }
+
+            msg.textContent = `共 ${TASKS.length} 个任务`;
+            listEl.innerHTML = TASKS.map(taskCardHtml).join("");
+        } catch (e) {
+            msg.textContent = "";
+            alert("加载任务失败：" + e.message);
+        }
+    }
+
+    async function loadTaskDetail(id){
+        CURRENT_TASK_ID = id;
+        document.getElementById("taskDetailHint").textContent = "加载中...";
+        document.getElementById("taskDetailConfig").textContent = "加载中...";
+        document.getElementById("taskDetailStatus").textContent = "加载中...";
+        document.getElementById("taskLogs").textContent = "加载中...";
+        document.getElementById("btnRunTaskNow").disabled = false;
+        document.getElementById("btnRefreshLogs").disabled = false;
+
+        try {
+            const d = await getJson("/api/tasks/detail?id=" + encodeURIComponent(id));
+            const config = d.config ?? d.definition ?? d.job ?? d;
+            const status = d.status ?? d.state ?? d.runtime ?? d;
+
+            document.getElementById("taskDetailHint").textContent = "已选择任务：" + id;
+            document.getElementById("taskDetailConfig").textContent = JSON.stringify(config, null, 2);
+            document.getElementById("taskDetailStatus").textContent = JSON.stringify(status, null, 2);
+
+            // 如果后端 detail 里带 logs，就直接展示；否则再单独拉一次 logs 接口
+            if (d.logs) {
+                document.getElementById("taskLogs").textContent = (typeof d.logs === "string") ? d.logs : JSON.stringify(d.logs, null, 2);
+            } else {
+                await refreshTaskLogs();
+            }
+        } catch (e) {
+            document.getElementById("taskDetailHint").textContent = "加载失败";
+            document.getElementById("taskDetailConfig").textContent = "—";
+            document.getElementById("taskDetailStatus").textContent = "—";
+            document.getElementById("taskLogs").textContent = "—";
+            alert("任务详情失败：" + e.message);
+        }
+    }
+
+    async function refreshTaskLogs(){
+        if (!CURRENT_TASK_ID) return;
+        try {
+            const d = await getJson("/api/tasks/logs?id=" + encodeURIComponent(CURRENT_TASK_ID));
+            document.getElementById("taskLogs").textContent =
+                (typeof d === "string") ? d : JSON.stringify(d, null, 2);
+        } catch (e) {
+            document.getElementById("taskLogs").textContent = "日志加载失败：" + e.message;
+        }
+    }
+
+    document.getElementById("btnRefreshTasks").addEventListener("click", refreshTasks);
+    document.getElementById("btnRefreshLogs").addEventListener("click", refreshTaskLogs);
+
+    document.getElementById("btnRunTaskNow").addEventListener("click", async () => {
+        if (!CURRENT_TASK_ID) return alert("请先选择任务");
+        try {
+            await postJsonLoose("/api/tasks/run", { id: CURRENT_TASK_ID });
+            alert("已触发执行");
+            await refreshTaskLogs();
+            await refreshTasks();
+        } catch (e) {
+            alert("执行失败：" + e.message);
+        }
+    });
+
+    document.addEventListener("click", (e) => {
+        const btn = e.target.closest(".taskItem");
+        if (!btn) return;
+        loadTaskDetail(btn.getAttribute("data-id"));
+    });
+
+    // =============================
+    // Global Modals init
+    // =============================
+    (function initModals(){
+        // image modal
+        imgModal.el = document.getElementById("imgModal");
+        imgModal.title = document.getElementById("imgModalTitle");
+        imgModal.sub = document.getElementById("imgModalSub");
+        imgModal.main = document.getElementById("imgModalMain");
+        imgModal.thumbs = document.getElementById("imgThumbs");
+        imgModal.idx = document.getElementById("imgIndex");
+
+        document.getElementById("imgModalClose").addEventListener("click", closeImageModal);
+        document.getElementById("imgPrev").addEventListener("click", () => setImageIndex(imgModal.cur - 1));
+        document.getElementById("imgNext").addEventListener("click", () => setImageIndex(imgModal.cur + 1));
+        imgModal.el.addEventListener("click", (e) => { if (e.target === imgModal.el) closeImageModal(); });
+
+        document.getElementById("imgDelete").addEventListener("click", deleteCurrentImage);
+        document.getElementById("imgSetMain").addEventListener("click", setAsMainImage);
+        document.getElementById("imgReset").addEventListener("click", resetImages);
+
+        // price modal
+        priceModal.el = document.getElementById("priceModal");
+        priceModal.sub = document.getElementById("priceModalSub");
+        priceModal.body = document.getElementById("priceModalBody");
+        document.getElementById("priceModalClose").addEventListener("click", closePriceModal);
+        priceModal.el.addEventListener("click", (e) => { if (e.target === priceModal.el) closePriceModal(); });
+
+        // keydown
+        document.addEventListener("keydown", (e) => {
+            if (imgModal.el.classList.contains("show")) {
+                if (e.key === "Escape") closeImageModal();
+                if (e.key === "ArrowLeft") setImageIndex(imgModal.cur - 1);
+                if (e.key === "ArrowRight") setImageIndex(imgModal.cur + 1);
+            }
+            if (priceModal.el.classList.contains("show")) {
+                if (e.key === "Escape") closePriceModal();
+            }
+        });
+    })();
+
+    // =============================
+    // Boot
+    // =============================
+    render();
+
+    // Restore route
+    const initialRoute = localStorage.getItem("kolk_route_v1") || "crawl";
+    setRoute(initialRoute);
+
+    // When entering tasks page, auto refresh once
+    // (简单：每次切换到 tasks 就刷新)
+    const origSetRoute = setRoute;
+    setRoute = function(route){
+        origSetRoute(route);
+        if (route === "tasks") refreshTasks();
+    }
+    // re-apply once with wrapper
+    setRoute(initialRoute);
+</script>
+
+</body>
+</html>

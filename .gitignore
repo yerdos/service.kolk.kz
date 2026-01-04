@@ -1,0 +1,93 @@
+####################################
+# Java / JVM
+####################################
+*.class
+*.log
+*.ctxt
+hs_err_pid*
+replay_pid*
+
+####################################
+# Maven
+####################################
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+dependency-reduced-pom.xml
+.buildNumber
+.mvn/timing.properties
+
+####################################
+# Gradle
+####################################
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+####################################
+# Spring Boot
+####################################
+logs/
+*.log
+*.pid
+*.pid.lock
+
+# Spring local config
+application-local.yml
+application-local.yaml
+application-dev.yml
+application-dev.yaml
+application-test.yml
+application-test.yaml
+application-prod.yml
+application-prod.yaml
+
+####################################
+# IDE - IntelliJ IDEA
+####################################
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+####################################
+# IDE - Eclipse / STS
+####################################
+.classpath
+.project
+.settings/
+
+####################################
+# VS Code
+####################################
+.vscode/
+
+####################################
+# OS
+####################################
+.DS_Store
+Thumbs.db
+
+####################################
+# Node / Frontend (如果有前端子项目)
+####################################
+node_modules/
+dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+####################################
+# Docker
+####################################
+docker-compose.override.yml
+*.env
+
+####################################
+# Test / Coverage
+####################################
+coverage/
+jacoco.exec
