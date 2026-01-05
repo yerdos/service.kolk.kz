@@ -1,0 +1,68 @@
+<section id="page-tasks" class="space-y-6">
+    <div class="flex items-start justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight">自动任务</h1>
+            <p class="text-sm text-slate-600 mt-1">
+                任务列表 / 执行状态 / 最近执行日志（定时抓取、检查下架、自动更新价格等）
+            </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button id="btnRefreshTasks"
+                    class="rounded-xl bg-slate-900 text-white px-4 py-2 text-sm font-medium shadow-sm hover:bg-slate-800 active:bg-slate-950 transition">
+                刷新列表
+            </button>
+            <button id="btnRunTaskNow" disabled
+                    class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium shadow-sm hover:bg-slate-50 transition">
+                立即执行所选任务
+            </button>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 lg:col-span-1">
+            <h2 class="text-base font-semibold">任务列表</h2>
+            <p class="text-sm text-slate-600 mt-1">点击任务查看详情和执行记录。</p>
+
+            <div id="tasksMsg" class="mt-3 text-xs text-slate-500"></div>
+            <div id="taskList" class="mt-4 space-y-2"></div>
+
+            <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 leading-6">
+                <div class="font-semibold text-slate-800">后端接口约定（你可改）</div>
+                <div>列表：<span class="font-mono">GET /api/tasks/list</span></div>
+                <div>详情：<span class="font-mono">GET /api/tasks/detail?id=xxx</span></div>
+                <div>日志：<span class="font-mono">GET /api/tasks/logs?id=xxx</span></div>
+                <div>执行：<span class="font-mono">POST /api/tasks/run</span></div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 lg:col-span-2">
+            <div class="flex items-center justify-between">
+                <h2 class="text-base font-semibold">任务详情</h2>
+                <div id="taskDetailHint" class="text-xs text-slate-500">未选择任务</div>
+            </div>
+
+            <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="rounded-2xl border border-slate-200 bg-white p-4">
+                    <div class="text-xs text-slate-500">配置</div>
+                    <pre id="taskDetailConfig" class="mt-2 text-xs whitespace-pre-wrap leading-6 text-slate-800">—</pre>
+                </div>
+                <div class="rounded-2xl border border-slate-200 bg-white p-4">
+                    <div class="text-xs text-slate-500">状态</div>
+                    <pre id="taskDetailStatus" class="mt-2 text-xs whitespace-pre-wrap leading-6 text-slate-800">—</pre>
+                </div>
+            </div>
+
+            <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <div class="flex items-center justify-between">
+                    <div class="font-semibold text-slate-800">最近执行日志</div>
+                    <button id="btnRefreshLogs" disabled
+                            class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium shadow-sm hover:bg-slate-50 transition">
+                        刷新日志
+                    </button>
+                </div>
+                <pre id="taskLogs" class="mt-3 text-xs whitespace-pre-wrap leading-6 text-slate-800">—</pre>
+            </div>
+        </div>
+    </div>
+</section>

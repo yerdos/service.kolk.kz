@@ -30,6 +30,7 @@ public class PageController {
     public String index(Model model) {
         model.addAttribute("items", store.items);
         return "index";
+//        return "redirect:/index.html";
     }
 
     // -------------------------

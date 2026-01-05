@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>kolk.kz Data Hub</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <link rel="stylesheet" href="/common.css">
+    <script src="/common.js" defer></script>
+    <script src="/js/crawl.js" defer></script>
+    <script src="/js/price.js" defer></script>
+    <script src="/js/tasks.js" defer></script>
+
+    <style>
+        .modal-backdrop{
+            position: fixed; inset: 0;
+            background: rgba(15,23,42,.55);
+            display: none;
+            align-items: center; justify-content: center;
+            z-index: 9999;
+            padding: 24px;
+        }
+        .modal-backdrop.show{ display:flex; }
+        .app-shell { display:flex; min-height:100vh; }
+        .sidebar { width: 260px; }
+        .content { flex:1; min-width:0; }
+    </style>
+</head>
+
+<body class="bg-slate-50 text-slate-900">
+<div class="app-shell">
+    <!-- Left Menu -->
+    <aside class="sidebar bg-white border-r border-slate-200">
+        <div class="p-5 border-b border-slate-200">
+            <div class="text-lg font-semibold tracking-tight">kolk.kz Data Hub</div>
+            <div class="text-xs text-slate-500 mt-1">抓取 / 算价 / 导入 / 更新 / 任务</div>
+        </div>
+
+        <nav class="p-3 space-y-2">
+            <button data-route="crawl"
+                    class="navBtn w-full flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium border border-slate-200 hover:bg-slate-50">
+                <span class="h-2.5 w-2.5 rounded-full bg-blue-500"></span>
+                抓取数据
+            </button>
+
+            <button data-route="price"
+                    class="navBtn w-full flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium border border-slate-200 hover:bg-slate-50">
+                <span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
+                更新价格
+            </button>
+
+            <button data-route="tasks"
+                    class="navBtn w-full flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium border border-slate-200 hover:bg-slate-50">
+                <span class="h-2.5 w-2.5 rounded-full bg-slate-900"></span>
+                自动任务
+            </button>
+        </nav>
+
+        <div class="p-4 mt-2">
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 leading-5">
+                <div class="font-semibold text-slate-800 mb-1">提示</div>
+                <div>• 左侧切换目录，不刷新页面</div>
+                <div>• 你只需把后端 API 挂到对应路径</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="content">
+        <div class="max-w-7xl mx-auto p-6 space-y-6">
+
+            <!-- Top status pills（只有 crawl 页需要，JS 会自动 show/hide） -->
+            <div id="topPills" class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-2 rounded-full bg-red-50 text-red-700 px-3 py-1 text-xs font-medium border border-red-200">
+          <span class="h-2 w-2 rounded-full bg-red-500"></span> 红：缺失/不合格
+        </span>
+                <span class="inline-flex items-center gap-2 rounded-full bg-blue-50 text-blue-700 px-3 py-1 text-xs font-medium border border-blue-200">
+          <span class="h-2 w-2 rounded-full bg-blue-500"></span> 蓝：合格可算价
+        </span>
+                <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 text-emerald-700 px-3 py-1 text-xs font-medium border border-emerald-200">
+          <span class="h-2 w-2 rounded-full bg-emerald-500"></span> 绿：价格 OK 可导入
+        </span>
+            </div>
+
+            <!-- 子页面渲染容器 -->
+            <div id="pageHost"></div>
+        </div>
+    </main>
+</div>
+
+<!-- 图片 Modal（给 crawl 用） -->
+<div id="imgModal" class="modal-backdrop">
+    <div class="w-full max-w-5xl bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+            <div class="min-w-0">
+                <div id="imgModalTitle" class="font-semibold truncate">图片预览</div>
+                <div id="imgModalSub" class="text-xs text-slate-500 truncate"></div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="imgSetMain" class="rounded-xl px-3 py-2 text-sm font-medium border border-slate-300 hover:bg-slate-50">设为主图</button>
+                <button id="imgDelete" class="rounded-xl px-3 py-2 text-sm font-medium border border-red-300 text-red-700 hover:bg-red-50">删除当前</button>
+                <button id="imgReset" class="rounded-xl px-3 py-2 text-sm font-medium border border-slate-300 hover:bg-slate-50">恢复原始</button>
+                <button id="imgModalClose" class="rounded-xl px-3 py-2 text-sm font-medium border border-slate-300 hover:bg-slate-50">关闭</button>
+            </div>
+        </div>
+
+        <div class="p-4 grid grid-cols-1 lg:grid-cols-5 gap-4">
+            <div class="lg:col-span-4">
+                <div class="rounded-2xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center" style="min-height: 420px;">
+                    <img id="imgModalMain" alt="preview" class="max-h-[520px] w-auto object-contain"/>
+                </div>
+
+                <div class="mt-3 flex items-center justify-between">
+                    <button id="imgPrev" class="rounded-xl px-3 py-2 text-sm font-medium border border-slate-300 hover:bg-slate-50">← 上一张</button>
+                    <div id="imgIndex" class="text-sm text-slate-600"></div>
+                    <button id="imgNext" class="rounded-xl px-3 py-2 text-sm font-medium border border-slate-300 hover:bg-slate-50">下一张 →</button>
+                </div>
+            </div>
+
+            <div class="lg:col-span-1">
+                <div class="text-sm font-semibold mb-2">图片列表</div>
+                <div id="imgThumbs" class="space-y-2 max-h-[560px] overflow-auto pr-1"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 价格详情 Modal（给 crawl 用） -->
+<div id="priceModal" class="modal-backdrop">
+    <div class="w-full max-w-2xl bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+            <div class="min-w-0">
+                <div class="font-semibold truncate">价格明细</div>
+                <div id="priceModalSub" class="text-xs text-slate-500 truncate"></div>
+            </div>
+            <button id="priceModalClose" class="rounded-xl px-3 py-2 text-sm font-medium border border-slate-300 hover:bg-slate-50">关闭</button>
+        </div>
+        <div class="p-4">
+            <pre id="priceModalBody" class="text-xs whitespace-pre-wrap leading-6 text-slate-800"></pre>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

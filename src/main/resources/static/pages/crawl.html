@@ -1,0 +1,105 @@
+<section id="page-crawl" class="space-y-6">
+    <div class="flex items-start justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight">抓取数据</h1>
+            <p class="text-sm text-slate-600 mt-1">
+                流程：输入 URL → 抓取 → 前端校验（红/蓝）→ 计算价格（绿）→ 导入
+            </p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <h2 class="text-base font-semibold">1-4 输入 & 抓取</h2>
+            <p class="text-sm text-slate-600 mt-1">每行一个 URL，抓取后返回全部数据，前端校验并渲染。</p>
+
+            <div class="mt-4 space-y-3">
+        <textarea id="urls" rows="8"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono"
+                  placeholder="一行一个URL&#10;https://...&#10;https://..."></textarea>
+
+                <button id="btnCrawl"
+                        class="w-full inline-flex items-center justify-center rounded-xl bg-blue-600 text-white px-4 py-2.5 text-sm font-medium shadow-sm hover:bg-blue-700 active:bg-blue-800 transition">
+                    抓取并返回数据
+                </button>
+
+                <div id="crawlMsg" class="text-xs text-slate-500"></div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <h2 class="text-base font-semibold">6-8 计算价格</h2>
+            <p class="text-sm text-slate-600 mt-1">只对“蓝色（合格）”项计算价格。价格 OK 后变绿色。</p>
+
+            <button id="btnPrice" disabled
+                    class="mt-4 w-full inline-flex items-center justify-center rounded-xl bg-emerald-600 text-white px-4 py-2.5 text-sm font-medium shadow-sm hover:bg-emerald-700 active:bg-emerald-800 transition">
+                计算价格（仅蓝色）
+            </button>
+
+            <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                <div class="font-medium">提示</div>
+                <ul class="list-disc pl-5 mt-2 text-slate-600 space-y-1">
+                    <li>本页面直接调用 Supabase Edge Function 算价</li>
+                    <li>算价会生成：priceSummary + priceDetail + cost_breakdown</li>
+                    <li>落地价按 total.maxKzt（最高价格）</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <h2 class="text-base font-semibold">9-10 导入</h2>
+            <p class="text-sm text-slate-600 mt-1">只导入“绿色（PRICE_OK）”数据。</p>
+
+            <button id="btnImport" disabled
+                    class="mt-4 w-full inline-flex items-center justify-center rounded-xl bg-slate-900 text-white px-4 py-2.5 text-sm font-medium shadow-sm hover:bg-slate-800 active:bg-slate-950 transition">
+                导入（仅绿色）
+            </button>
+
+            <div id="importMsg" class="mt-3 text-xs text-slate-500"></div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-semibold">数据列表</h3>
+                <p class="text-sm text-slate-600">
+                    车况列仅展示 insurance_records[0]
+                </p>
+            </div>
+            <div class="text-sm text-slate-500">
+                共 <span id="count" class="font-semibold">0</span> 条
+            </div>
+        </div>
+
+        <div class="table-wrap" style="overflow-x:auto;">
+            <table class="min-w-full text-sm">
+                <thead class="bg-slate-50 text-slate-700">
+                <tr>
+                    <th class="text-left px-4 py-3 font-semibold col-small">状态</th>
+                    <th class="text-left px-4 py-3 font-semibold col-url">URL</th>
+                    <th class="text-left px-4 py-3 font-semibold col-title">标题</th>
+                    <th class="text-left px-4 py-3 font-semibold col-mid">品牌</th>
+                    <th class="text-left px-4 py-3 font-semibold col-mid">车型</th>
+                    <th class="text-left px-4 py-3 font-semibold col-small">年</th>
+                    <th class="text-left px-4 py-3 font-semibold col-num">里程(km)</th>
+                    <th class="text-left px-4 py-3 font-semibold col-num">价格(CNY)</th>
+                    <th class="text-left px-4 py-3 font-semibold col-mid">城市</th>
+                    <th class="text-left px-4 py-3 font-semibold col-mid">燃料</th>
+                    <th class="text-left px-4 py-3 font-semibold col-mid">变速箱</th>
+                    <th class="text-left px-4 py-3 font-semibold col-mid">颜色</th>
+                    <th class="text-left px-4 py-3 font-semibold col-mid">排量原始</th>
+                    <th class="text-left px-4 py-3 font-semibold col-mid">来源国</th>
+                    <th class="text-left px-4 py-3 font-semibold col-small">主图</th>
+                    <th class="text-left px-4 py-3 font-semibold col-ins">车况（保险记录）</th>
+                    <th class="text-left px-4 py-3 font-semibold col-issues">问题</th>
+                    <th class="text-left px-4 py-3 font-semibold col-mid">价格结果</th>
+                    <th class="text-left px-4 py-3 font-semibold col-mid">手动修正(排量)</th>
+                </tr>
+                </thead>
+
+                <tbody id="tbody" class="divide-y divide-slate-200"></tbody>
+            </table>
+        </div>
+    </div>
+</section>
